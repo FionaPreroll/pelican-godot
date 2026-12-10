@@ -120,7 +120,7 @@ func build_interface() -> void:
 	caption("FISH CAUGHT", Vector2(770, 29), 14, MUTED)
 	fish_count = caption("00", Vector2(770, 47), 24, PARCHMENT)
 	panel(Vector2(24, 578), Vector2(912, 43), Color("#241f36ed"), 8)
-	caption("DRAG  Orbit     ↑↓ / SCROLL  Pace     SHIFT + SCROLL  Zoom     SPACE  Hop",
+	caption("DRAG  Orbit   UP/DOWN or SCROLL  Pace   SHIFT+SCROLL  Zoom   SPACE  Hop",
 		Vector2(41, 591), 14, PARCHMENT)
 	caption("W  Wave     S  Squawk     B  Bell     F  Fish     R  Replay",
 		Vector2(570, 591), 14, GOLD)
