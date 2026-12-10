@@ -1,5 +1,7 @@
 extends Control
 
+## Coordinates the low-resolution world, full-resolution HUD, input, and ride state.
+
 const Geo := preload("res://scripts/geometry.gd")
 const Rider := preload("res://scripts/rider.gd")
 const Countryside := preload("res://scripts/countryside.gd")
@@ -65,6 +67,7 @@ var dragged := false
 
 
 func _ready() -> void:
+	# Render the world at a fixed pixel resolution independent of the window size.
 	viewport = SubViewport.new()
 	viewport.size = PIXELS
 	viewport.own_world_3d = true
@@ -101,6 +104,7 @@ func _ready() -> void:
 
 
 func build_interface() -> void:
+	# Present the processed 3D viewport below the native-resolution labels.
 	screen = TextureRect.new()
 	screen.texture = viewport.get_texture()
 	screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -177,6 +181,7 @@ func create_butterfly(world: Node3D) -> void:
 
 func _process(delta: float) -> void:
 	time += delta
+	# Convert RPM to crank angular speed. The gear ratio drives wheel rotation and distance.
 	var speed := cadence / 60.0 * TAU
 	phase += speed * delta
 	spin += speed * 1.6 * delta
@@ -222,6 +227,7 @@ func update_camera(delta: float) -> void:
 	if not pressed and time - last_orbit > 3.2:
 		orbit = orbit.lerp(Vector2.ZERO, minf(delta * 1.2, 1.0))
 	var shot := floori(time / 12.0) % SHOTS.size()
+	# Hold each shot for nine seconds and blend to the next over the final three.
 	var blend := smoothstep(9.0, 12.0, fposmod(time, 12.0))
 	var view: Vector3 = SHOTS[shot].lerp(SHOTS[(shot + 1) % SHOTS.size()], blend)
 	var yaw := view.x + orbit.x + sin(time * 0.23) * 0.045
@@ -235,6 +241,7 @@ func update_effects(toss_age: float) -> void:
 	if flying_fish.visible:
 		var progress := clampf(toss_age / 1.12, 0.0, 1.0)
 		var start := rider.basket_fish.global_position if fish_from_basket else fish_origin
+		# Update the catch point each frame so the arc follows the animated head.
 		var mouth := rider.head.to_global(Vector3(0.89, 0.01, 0))
 		flying_fish.position = start.lerp(mouth, smoothstep(0.0, 1.0, progress))
 		flying_fish.position.y += sin(progress * PI) * (1.80 if fish_from_basket else 0.94)
@@ -335,6 +342,7 @@ func _input(event: InputEvent) -> void:
 
 
 func click_at(position_on_screen: Vector2) -> void:
+	# Convert HUD coordinates to the 3D viewport before casting the picking ray.
 	var pixel := position_on_screen * Vector2(PIXELS) / screen.size
 	var start := camera.project_ray_origin(pixel)
 	var direction := camera.project_ray_normal(pixel)
@@ -379,6 +387,7 @@ func play(action: String) -> void:
 	audio.play()
 
 
+# Build short mono samples from oscillators and envelopes to distinguish each action.
 func synthesize(action: String) -> AudioStreamWAV:
 	const RATE := 22050
 	var duration := 0.7 if action == "bell" else 0.36

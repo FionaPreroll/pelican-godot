@@ -1,5 +1,7 @@
 extends Node3D
 
+## Generates road chunks and moves them past the rider in a rider-relative world.
+
 const Geo := preload("res://scripts/geometry.gd")
 const CHUNK := 12
 const FIRST := -7
@@ -15,10 +17,12 @@ var rng := RandomNumberGenerator.new()
 var pebble := PrismMesh.new()
 
 
+# Two sine waves give the road a broad sweep and a shorter recurring bend.
 static func center(x: float) -> float:
 	return 1.5 * sin(x * 0.05) + 0.75 * sin(x * 0.13 + 1.0)
 
 
+# The derivative gives the road heading. Changes in slope drive the bicycle lean.
 static func slope(x: float) -> float:
 	return 0.075 * cos(x * 0.05) + 0.0975 * cos(x * 0.13 + 1.0)
 
@@ -55,6 +59,7 @@ func build(geo: Geo) -> void:
 	update_world(0.0, 0.0, 0.0)
 
 
+# Each ring forms a continuous ridgeline so the background survives camera orbits.
 func build_mountains() -> void:
 	for layer in 3:
 		var radius := 63.0 - layer * 10.0
@@ -80,7 +85,9 @@ func build_mountains() -> void:
 func make_chunk(id: int) -> Node3D:
 	var chunk := g.group(self)
 	var start := float(id * CHUNK)
+	# The same chunk ID always places the same roadside props.
 	rng.seed = 910057 + id
+	# Roads, shoulders, and terrain share a centerline. Small height offsets keep layers distinct.
 	strip(chunk, start, -89, -SHOULDER, -0.035, "62634f", 0.20)
 	strip(chunk, start, SHOULDER, 89, -0.034, "62634f", 0.20)
 	strip(chunk, start, -SHOULDER, SHOULDER, -0.014, "bb9377", 0.32)
@@ -120,6 +127,7 @@ func quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) 
 		surface.add_vertex(vertex)
 
 
+# Sample both strip edges once per world unit and triangulate between samples.
 func strip(chunk: Node3D, start: float, left: float, right: float, height: float, color: String, grain: float) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -176,11 +184,13 @@ func make_sign(chunk: Node3D, at: Vector3) -> void:
 
 
 func update_world(travel: float, time: float, hop: float) -> void:
+	# Keep a fixed range of chunks ahead of and behind the rider.
 	var current := floori(travel / CHUNK)
 	for id: int in chunks.keys():
 		if id < current + FIRST or id > current + LAST:
 			chunks[id].queue_free()
 			chunks.erase(id)
+	# Recenter both axes on the current point along the road.
 	var offset := center(travel)
 	for id in range(current + FIRST, current + LAST + 1):
 		if not chunks.has(id):

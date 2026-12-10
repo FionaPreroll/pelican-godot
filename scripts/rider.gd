@@ -1,5 +1,7 @@
 extends Node3D
 
+## Procedural bicycle and pelican rig. Local +X is forward and +Z is the near side.
+
 const Geo := preload("res://scripts/geometry.gd")
 const CREAM := "fff0d4"
 const WHITE := "fff9e9"
@@ -37,6 +39,7 @@ var chain_links: Array[Node3D] = []
 
 func build(geometry: Geo) -> void:
 	g = geometry
+	# Place the pitch pivot at the rear axle so a hop lifts the front wheel.
 	pivot = g.group(self, Vector3(-1.6, 0.98, 0.0))
 	bike = g.group(pivot, -pivot.position)
 	build_bike()
@@ -44,6 +47,7 @@ func build(geometry: Geo) -> void:
 
 
 func build_bike() -> void:
+	# Separate tire and rim meshes give each wheel a clear silhouette at low resolution.
 	var tire := TorusMesh.new()
 	tire.inner_radius = 0.862
 	tire.outer_radius = 0.98
@@ -54,6 +58,7 @@ func build_bike() -> void:
 	rim.outer_radius = 0.873
 	rim.rings = 32
 	rim.ring_segments = 6
+	# The wheel nodes carry their spokes and reflectors so all of them spin together.
 	for x: float in [-1.6, 1.6]:
 		var wheel := g.group(bike, Vector3(x, 0.98, 0))
 		wheels.append(wheel)
@@ -116,6 +121,7 @@ func build_bike() -> void:
 	build_basket()
 
 
+# Stack horizontal rails and vertical strips to suggest wicker with simple geometry.
 func build_basket() -> void:
 	var basket := g.group(bike, Vector3(1.77, 2.49, 0))
 	g.tube(bike, Vector3(1.19, 2.45, 0), Vector3(1.78, 2.35, 0), 0.051, SLATE)
@@ -136,6 +142,7 @@ func build_basket() -> void:
 	basket_fish.rotation.z = -1.02
 
 
+# The basket prop and the airborne fish use the same model.
 func fish(parent: Node3D) -> Node3D:
 	var model := g.group(parent)
 	g.ellipsoid(model, Vector3.ZERO, Vector3(0.23, 0.095, 0.066), "79c9e2")
@@ -146,6 +153,7 @@ func fish(parent: Node3D) -> Node3D:
 	return model
 
 
+# Layer cream shapes and dark feather tips to make the silhouette readable at pixel scale.
 func build_bird() -> void:
 	bird = g.group(bike)
 	g.ellipsoid(bird, Vector3(-0.29, 3.17, 0), Vector3(0.87, 0.56, 0.53), CREAM, 0.12)
@@ -162,6 +170,7 @@ func build_bird() -> void:
 	for index in 7:
 		scarf.append(g.box(bird, Vector3.ZERO, Vector3(0.23, 0.115 - index * 0.008, 0.043), RED if index < 5 else "eb6968"))
 
+	# The neck pivot controls the gaze. The lower bill has a separate hinge for squawks and catches.
 	head = g.group(bird, Vector3(0.66, 4.35, 0))
 	g.ellipsoid(head, Vector3(0.08, 0.23, 0), Vector3(0.39, 0.33, 0.32), WHITE, -0.13)
 	for index in 3:
@@ -208,6 +217,7 @@ func animate(time: float, phase: float, spin: float, cadence: float, lean: float
 		var tangent := chain_point(fposmod(distance + 0.02, length)) - position_on_chain
 		chain_links[index].position = Vector3(position_on_chain.x, position_on_chain.y, 0.17)
 		chain_links[index].rotation.z = tangent.angle()
+	# Solve each knee in the bike's XY plane from the hip and the moving pedal.
 	var bob := sin(phase * 2.0) * 0.034
 	bird.position.y = bob
 	for index in 2:
@@ -236,6 +246,7 @@ func animate(time: float, phase: float, spin: float, cadence: float, lean: float
 	pouch.scale.z = 0.167 + gulp * 0.07
 	for eye in eyes:
 		eye.scale.y = 0.11 if fmod(time + 1.5, 4.3) < 0.13 else 1.0
+	# Increase the amplitude toward the free end and offset each segment's phase.
 	for index in scarf.size():
 		var wind := time * (4.0 + cadence * 0.053) - index * 0.8
 		scarf[index].position = Vector3(0.53 - index * 0.192, 4.06 - index * 0.019 + sin(wind) * index * 0.024, 0.22 + index * 0.037)
@@ -244,6 +255,7 @@ func animate(time: float, phase: float, spin: float, cadence: float, lean: float
 	basket_fish.rotation.z = -1.02 + sin(time * 8.0) * 0.10
 
 
+# Map distance along the loop to two straight spans and two half-circle turns.
 func chain_point(distance: float) -> Vector2:
 	const REAR := Vector2(-1.61, 0.98)
 	const FRONT := Vector2(CRANK.x, CRANK.y)

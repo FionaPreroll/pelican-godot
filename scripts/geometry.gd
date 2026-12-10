@@ -1,5 +1,7 @@
 extends RefCounted
 
+## Shared primitives, material cache, and input hitboxes for the procedural scene.
+
 const PAINT := preload("res://shaders/paint.gdshader")
 const PICK_LAYER := 1
 
@@ -9,6 +11,7 @@ var unit_tube: CylinderMesh
 var cube: BoxMesh
 
 
+# Build unit meshes once. Instance transforms supply the final dimensions and pose.
 func _init() -> void:
 	sphere = SphereMesh.new()
 	sphere.radius = 1.0
@@ -25,6 +28,7 @@ func _init() -> void:
 	cube.size = Vector3.ONE
 
 
+# Repeated parts share a material when their shader parameters match.
 func paint(color: String, grain := 0.0, glow := 0.0) -> ShaderMaterial:
 	var key := [color, grain, glow]
 	if not materials.has(key):
@@ -52,6 +56,7 @@ func mesh(parent: Node3D, shape: Mesh, material: Material) -> MeshInstance3D:
 	return part
 
 
+# The shared sphere has a unit radius, so the scale directly sets the three radii.
 func ellipsoid(parent: Node3D, at: Vector3, radii: Vector3, color: String, tilt := 0.0, glow := 0.0) -> MeshInstance3D:
 	var part := mesh(parent, sphere, paint(color, 0.0, glow))
 	part.position = at
@@ -60,6 +65,7 @@ func ellipsoid(parent: Node3D, at: Vector3, radii: Vector3, color: String, tilt 
 	return part
 
 
+# The shared cube has unit side lengths, so size is the full extent on each axis.
 func box(parent: Node3D, at: Vector3, size: Vector3, color: String, glow := 0.0) -> MeshInstance3D:
 	var part := mesh(parent, cube, paint(color, 0.0, glow))
 	part.position = at
@@ -73,16 +79,19 @@ func tube(parent: Node3D, start: Vector3, end: Vector3, radius: float, color: St
 	return part
 
 
+# Aim the cylinder's local Y axis along the segment and scale it to reach both endpoints.
 func pose_tube(part: Node3D, start: Vector3, end: Vector3, radius: float) -> void:
 	var axis := end - start
 	var up := axis.normalized()
 	var right := up.cross(Vector3.BACK).normalized()
+	# A tube parallel to Z needs a different perpendicular axis.
 	if right.is_zero_approx():
 		right = Vector3.RIGHT
 	var forward := right.cross(up)
 	part.transform = Transform3D(Basis(right * radius, axis, forward * radius), (start + end) * 0.5)
 
 
+# Pick areas follow the animated parent and are queried on a dedicated layer.
 func pick_box(parent: Node3D, at: Vector3, size: Vector3, action: String) -> void:
 	var area := Area3D.new()
 	area.collision_layer = PICK_LAYER
