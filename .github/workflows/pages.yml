@@ -1,0 +1,87 @@
+name: Build and publish Web
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Cache Godot and Web export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/godot/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable/web_nothreads_*.zip
+          key: godot-web-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}
+
+      - name: Install Godot and Web export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          release="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          editor="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          templates="Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          tools_dir="$RUNNER_TEMP/godot"
+          template_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+          mkdir -p "$tools_dir" "$template_dir"
+          curl --fail --location --retry 3 "$release/$editor.zip" -o "$tools_dir/editor.zip"
+          curl --fail --location --retry 3 "$release/$templates" -o "$tools_dir/templates.tpz"
+          unzip -q "$tools_dir/editor.zip" -d "$tools_dir"
+          unzip -jq "$tools_dir/templates.tpz" 'templates/web_nothreads_*.zip' -d "$template_dir"
+          mv "$tools_dir/$editor" "$tools_dir/godot"
+
+      - name: Export Web release
+        shell: bash
+        run: |
+          WEB_OUTPUT="$RUNNER_TEMP/pelican-web"
+          mkdir -p "$WEB_OUTPUT"
+          godot="$RUNNER_TEMP/godot/godot"
+          "$godot" --headless --path . --import
+          "$godot" --headless --path . --export-release Web "$WEB_OUTPUT/index.html"
+          cp LICENSE "$WEB_OUTPUT/LICENSE"
+          for file in index.html index.js index.wasm index.pck; do
+            test -s "$WEB_OUTPUT/$file"
+          done
+
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pelican-web
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
