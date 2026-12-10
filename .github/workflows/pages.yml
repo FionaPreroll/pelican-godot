@@ -56,14 +56,17 @@ jobs:
         shell: bash
         run: |
           WEB_OUTPUT="$RUNNER_TEMP/pelican-web"
+          bundle="pelican-$GITHUB_SHA"
           mkdir -p "$WEB_OUTPUT"
           godot="$RUNNER_TEMP/godot/godot"
           "$godot" --headless --path . --import
-          "$godot" --headless --path . --export-release Web "$WEB_OUTPUT/index.html"
-          cp LICENSE "$WEB_OUTPUT/LICENSE"
-          for file in index.html index.js index.wasm index.pck; do
-            test -s "$WEB_OUTPUT/$file"
+          "$godot" --headless --path . --export-release Web "$WEB_OUTPUT/$bundle.html"
+          for extension in html js wasm pck; do
+            test -s "$WEB_OUTPUT/$bundle.$extension"
           done
+          # Keep the landing URL stable while the loader and game files change with each commit.
+          mv "$WEB_OUTPUT/$bundle.html" "$WEB_OUTPUT/index.html"
+          cp LICENSE "$WEB_OUTPUT/LICENSE"
 
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
